@@ -1,0 +1,10 @@
+# Copy this file to terraform.tfvars (gitignored) to override defaults locally.
+aws_region         = "ap-south-1"
+project_name       = "eks-bedrock-llmops"
+environment        = "dev"
+single_nat_gateway = true
+
+allowed_model_arns = [
+  "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0",
+  "arn:aws:bedrock:ap-south-1::foundation-model/amazon.titan-embed-text-v2:0",
+]
