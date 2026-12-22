@@ -1,0 +1,63 @@
+name: CI — Validate IaC, Helm & Python App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-app:
+    name: Python (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint with ruff
+        run: uv run ruff check .
+      - name: Run unit tests
+        run: uv run pytest -v
+
+  helm-charts:
+    name: Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint rag-api chart (kind & eks values)
+        run: |
+          helm lint charts/rag-api -f charts/rag-api/values-kind.yaml
+          helm lint charts/rag-api -f charts/rag-api/values-eks.yaml
+      - name: Lint qdrant chart (kind & eks values)
+        run: |
+          helm lint charts/qdrant -f charts/qdrant/values-kind.yaml
+          helm lint charts/qdrant -f charts/qdrant/values-eks.yaml
+
+  terraform-iac:
+    name: Terraform Validate & Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Terraform fmt & validate
+        run: |
+          terraform fmt -check -recursive infra/
+          terraform -chdir=infra/bootstrap init -backend=false
+          terraform -chdir=infra/bootstrap validate
+          terraform -chdir=infra/envs/dev init -backend=false
+          terraform -chdir=infra/envs/dev validate
+      - name: Run Checkov IaC security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/
+          framework: terraform
+          soft_fail: true
