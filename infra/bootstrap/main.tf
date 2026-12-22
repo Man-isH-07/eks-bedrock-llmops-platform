@@ -1,0 +1,68 @@
+# Look up the active AWS account ID so our S3 bucket name is globally unique
+# without hardcoding secrets or account numbers in Git.
+data "aws_caller_identity" "current" {}
+
+locals {
+  name_prefix       = "${var.project_name}-${var.environment}"
+  state_bucket_name = "${local.name_prefix}-tfstate-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+  lock_table_name   = "${local.name_prefix}-tflock"
+}
+
+# 1. S3 Bucket to store Terraform state files centrally
+resource "aws_s3_bucket" "tf_state" {
+  bucket = local.state_bucket_name
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# 2. Versioning: lets us roll back if a state file is accidentally corrupted
+resource "aws_s3_bucket_versioning" "tf_state" {
+  bucket = aws_s3_bucket.tf_state.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# 3. Server-side encryption at rest (state files can hold sensitive values)
+resource "aws_s3_bucket_server_side_encryption_configuration" "tf_state" {
+  bucket = aws_s3_bucket.tf_state.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# 4. Block ALL public access (zero-trust baseline for state storage)
+resource "aws_s3_bucket_public_access_block" "tf_state" {
+  bucket = aws_s3_bucket.tf_state.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# 5. DynamoDB table for state locking (prevents concurrent terraform applies)
+resource "aws_dynamodb_table" "tf_lock" {
+  name         = local.lock_table_name
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "LockID"
+
+  attribute {
+    name = "LockID"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  server_side_encryption {
+    enabled = true
+  }
+}
