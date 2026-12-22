@@ -40,6 +40,13 @@ def client() -> TestClient:
         yield tc
 
 
+def test_ui_serves_html(client: TestClient) -> None:
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "Bedrock RAG Platform" in resp.text
+
+
 def test_healthz(client: TestClient) -> None:
     resp = client.get("/healthz")
     assert resp.status_code == 200

@@ -4,9 +4,10 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
@@ -74,6 +75,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     setup_telemetry(app, settings)
+
+    ui_path = Path(__file__).parent / "static" / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    def ui() -> FileResponse:
+        """Serve the lightweight Gemini-style Chat & Ingest UI."""
+        return FileResponse(ui_path)
 
     @app.get("/healthz", tags=["probes"])
     def healthz() -> dict[str, str]:
