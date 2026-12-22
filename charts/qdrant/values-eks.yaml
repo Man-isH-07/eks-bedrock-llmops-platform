@@ -1,0 +1,13 @@
+# Production EKS override (EBS gp3 persistent volume)
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClassName: "gp3"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 2Gi

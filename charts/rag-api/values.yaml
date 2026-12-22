@@ -1,0 +1,71 @@
+replicaCount: 1
+
+image:
+  repository: eks-bedrock-rag-api
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  # Must match Terraform pod_identity module (ai-prod / rag-api-sa)
+  name: rag-api-sa
+
+service:
+  type: ClusterIP
+  port: 8000
+
+config:
+  serviceName: rag-api
+  awsRegion: ap-south-1
+  llmProvider: mock
+  bedrockModelId: anthropic.claude-3-5-sonnet-20240620-v1:0
+  bedrockMaxTokens: 512
+  # Cross-namespace Kubernetes DNS pointing to Qdrant in `vector-db` namespace
+  qdrantUrl: http://qdrant.vector-db.svc.cluster.local:6333
+  qdrantCollection: rag_docs
+  enableTracing: false
+  otlpEndpoint: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  qdrantNamespace: vector-db
+  qdrantPort: 6333
+  alloyNamespace: monitoring
+  alloyOtlpPort: 4317

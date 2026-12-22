@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rag-api
+description: Zero-Trust FastAPI RAG service with EKS Pod Identity, OpenTelemetry, and Prometheus LLMOps metrics.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

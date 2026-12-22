@@ -1,0 +1,17 @@
+# Production EKS override (Bedrock + EKS Pod Identity + HA replicas + PDB)
+replicaCount: 2
+
+image:
+  repository: "<ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/eks-bedrock-rag-api"
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+config:
+  llmProvider: bedrock
+  awsRegion: ap-south-1
+  enableTracing: true
+  otlpEndpoint: alloy.monitoring.svc.cluster.local:4317
+
+pdb:
+  enabled: true
+  minAvailable: 1

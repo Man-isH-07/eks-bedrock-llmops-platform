@@ -1,0 +1,15 @@
+# Local kind override (₹0 mode: mock LLM + local Docker image loaded into kind)
+replicaCount: 1
+
+image:
+  repository: eks-bedrock-rag-api
+  tag: "0.1.0"
+  pullPolicy: Never
+
+config:
+  llmProvider: mock
+  enableTracing: true
+  otlpEndpoint: alloy.monitoring.svc.cluster.local:4317
+
+pdb:
+  enabled: false
