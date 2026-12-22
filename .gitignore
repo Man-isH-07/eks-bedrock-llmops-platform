@@ -1,0 +1,49 @@
+# Local mentorship / agent rules (kept locally, not pushed to GitHub)
+AGENTS.md
+
+# Terraform state & cache (NEVER commit state - it can contain secrets)
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Variable files (often hold account IDs, emails, or secrets)
+# Commit a *.tfvars.example template instead
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Secrets, keys, and local env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig
+*.kubeconfig
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Helm & packaging
+*.tgz
+charts/*/charts/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
