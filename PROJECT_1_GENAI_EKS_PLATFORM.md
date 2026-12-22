@@ -35,6 +35,7 @@ To avoid paying ~$73/mo for an idle EKS control plane and ~$32/mo for a NAT Gate
 * Build a lightweight FastAPI service with `/ingest` (chunks PDFs into Qdrant) and `/query` (retrieves context and streams responses from Bedrock via `converse_stream` / `invoke_model_with_response_stream`, with a local Ollama/mock adapter for ₹0 `kind` testing).
 * Package FastAPI (`charts/rag-api` in `ai-prod` namespace) and Qdrant (`charts/qdrant` in `vector-db` namespace) as separate Helm charts with independent lifecycles, resource requests/limits, liveness/readiness probes, PodDisruptionBudgets, and cross-namespace Kubernetes `NetworkPolicy` isolation.
 * Deploy both declaratively via separate Argo CD Applications on `kind` (and EKS) with automated sync and self-healing enabled, backed by GitHub Actions CI (`terraform validate`, `helm lint`, `pytest`).
+* *(EKS / Production Enhancement)* Integrate **Argo CD SSO with AWS IAM Identity Center (SAML/OIDC + MFA via Dex)** and map AWS groups to `argocd-rbac-cm` roles so engineers log into Argo CD with corporate AWS MFA instead of static admin passwords.
 
 ### Phase 4: LLMOps Observability & Cost Guardrails
 * Instrument FastAPI with OpenTelemetry (OTLP traces) and custom Prometheus metrics: `llm_input_tokens_total`, `llm_output_tokens_total`, `llm_ttft_seconds`, and `llm_estimated_cost_usd`.
