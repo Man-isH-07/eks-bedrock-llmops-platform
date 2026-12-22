@@ -10,7 +10,8 @@ Engineering teams want to deploy internal GenAI and RAG applications using Amazo
 * **Identity & Security:** EKS Pod Identity (`eks-pod-identity-agent`), IAM ABAC Session Tags, AWS Secrets Manager, Kubernetes `NetworkPolicy`
 * **Application & Data:** Python (FastAPI), LangChain / Bedrock SDK (`boto3`) with pluggable local Ollama/Mock mode, Qdrant (in-cluster via Helm)
 * **GitOps & Delivery:** Helm, Argo CD, GitHub Actions (CI)
-* **Observability:** OpenTelemetry, Grafana Alloy (telemetry collector), Prometheus (metrics), Grafana Tempo (traces), Grafana Loki (logs), Grafana, Alertmanager, Slack Webhooks
+* **Observability:** OpenTelemetry, Grafana Alloy (telemetry collector), Prometheus (metrics), Grafana Tempo (traces), Grafana Loki (logs), Grafana, Alertmanager, Slack Webhooks, Langfuse (LLM prompt/agent tracing & evals)
+* **AI Gateway & Agentic Layer (Phase 5):** LiteLLM Proxy (LLM Gateway with virtual keys, rate limits & fallbacks), LangGraph (stateful agentic RAG, tool calling, session memory)
 
 ## 3. Execution Mode: Zero-Cost Local-First + Production EKS IaC
 To avoid paying ~$73/mo for an idle EKS control plane and ~$32/mo for a NAT Gateway, this project uses a **two-layer hybrid workflow**:
@@ -41,6 +42,11 @@ To avoid paying ~$73/mo for an idle EKS control plane and ~$32/mo for a NAT Gate
 * Build a Grafana dashboard visualizing latency percentiles, trace waterfalls, logs, token consumption by namespace, and daily spend.
 * Configure Alertmanager to fire a Slack webhook alert when hourly token spend crosses a defined threshold.
 
+### Phase 5: Agentic AI, LLM Gateway & Langfuse (Extended AI Layer)
+* **LLM Gateway (LiteLLM Proxy):** Route model calls through a centralized gateway for unified OpenAI-compatible APIs, per-team virtual keys, rate limiting, model fallback, and gateway-level spend tracking (supports Bedrock, Ollama, and mock backends).
+* **Agentic RAG & Tool Calling (LangGraph):** Add `/agent/query` implementing a stateful graph (`Plan → Retrieve → Grade Relevance → Rewrite/Tool Call → Grounded Answer`) with short-term session memory (`session_id`) and read-only platform tools.
+* **AI-Native Observability (Langfuse):** Capture full prompt/completion traces, tool-call spans, agent state transitions, and prompt/eval scores in Langfuse alongside Grafana/Tempo infrastructure telemetry. *(Note: deployed as an optional/modular profile on `kind` to stay within laptop RAM limits.)*
+
 ## 5. Engineering Practices: Follow vs. Avoid
 
 ### Practices to Follow
@@ -63,6 +69,7 @@ This project is complete when all criteria below are verified:
    * A pod in `ai-prod` calls Bedrock without static credentials while a pod in `default` receives `AccessDenied`.
    * `bedrock-runtime` resolves to private VPC IP addresses.
    * `scripts/destroy.sh` + `terraform destroy` tears down all cloud resources with zero orphaned load balancers or ENIs.
+4. **Agentic AI & Gateway Verification (Phase 5):** Requests routed through LiteLLM Proxy hit `/agent/query` (LangGraph with tools + session memory), with agent step traces and prompt/tool spans visible in Langfuse and Tempo.
 
 ## 7. How to Present on GitHub & Portfolio
 * **Top of README:** Embed a crisp architecture diagram (drawn in Excalidraw/Eraser.io) highlighting the EKS Pod Identity token flow, PrivateLink boundary, and the `kind` local-first dev profile.
