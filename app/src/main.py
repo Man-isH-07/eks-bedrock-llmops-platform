@@ -223,7 +223,10 @@ def _stream_sse(
     sources_payload = {"type": "sources", "sources": [s.model_dump() for s in sources]}
     yield f"data: {json.dumps(sources_payload)}\n\n"
 
-    with tracer.start_as_current_span("llm.stream") as span:
+    # Use start_span + finally instead of start_as_current_span because FastAPI
+    # iterates sync generators across AnyIO worker threads (avoids ContextVar detach errors).
+    span = tracer.start_span("llm.stream")
+    try:
         for event in llm_client.stream_answer(question, contexts):
             if event.text_delta:
                 yield f"data: {json.dumps({'type': 'delta', 'text': event.text_delta})}\n\n"
@@ -251,6 +254,8 @@ def _stream_sse(
                     "estimated_cost_usd": cost_usd,
                 }
                 yield f"data: {json.dumps(done_payload)}\n\n"
+    finally:
+        span.end()
 
 
 app = create_app()
