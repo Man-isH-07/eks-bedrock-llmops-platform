@@ -121,6 +121,37 @@ def test_streaming_query_sse_events(client: TestClient) -> None:
     assert events[-1]["estimated_cost_usd"] > 0
 
 
+def test_ingest_file_markdown_and_empty_rejection(client: TestClient) -> None:
+    resp = client.post(
+        "/ingest/file",
+        files={"file": ("arch.md", b"# EKS\nPod Identity uses sts:TagSession.", "text/markdown")},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["filename"] == "arch.md"
+    assert resp.json()["chunks_indexed"] == 1
+
+    empty_resp = client.post(
+        "/ingest/file",
+        files={"file": ("empty.txt", b"   ", "text/plain")},
+    )
+    assert empty_resp.status_code == 400
+
+
+def test_ingest_multiple_files_mixed_formats(client: TestClient) -> None:
+    resp = client.post(
+        "/ingest/files",
+        files=[
+            ("files", ("vpc.md", b"# VPC\nPrivate subnets use NAT GW.", "text/markdown")),
+            ("files", ("notes.txt", b"PrivateLink keeps Bedrock on AWS backbone.", "text/plain")),
+        ],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total_files"] == 2
+    assert body["total_chunks"] == 2
+    assert [r["filename"] for r in body["results"]] == ["vpc.md", "notes.txt"]
+
+
 def test_chunk_text_edge_cases() -> None:
     assert chunk_text("   ") == []
     with pytest.raises(ValueError):

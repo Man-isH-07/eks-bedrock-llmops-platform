@@ -1,15 +1,18 @@
 """FastAPI RAG service with Qdrant retrieval, streaming LLM responses, and LLMOps metrics."""
 
+import io
 import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Response, status
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
+from pypdf import PdfReader
 
 from src.config import Settings, get_settings
 from src.llm import LLMClient, get_llm_client
@@ -30,6 +33,12 @@ class IngestResponse(BaseModel):
     doc_id: str
     filename: str
     chunks_indexed: int
+
+
+class BatchIngestResponse(BaseModel):
+    total_files: int
+    total_chunks: int
+    results: list[IngestResponse]
 
 
 class QueryRequest(BaseModel):
@@ -126,6 +135,26 @@ def create_app() -> FastAPI:
 
         return IngestResponse(doc_id=doc_id, filename=payload.filename, chunks_indexed=count)
 
+    @app.post("/ingest/file", response_model=IngestResponse, tags=["rag"])
+    def ingest_file(file: Annotated[UploadFile, File()]) -> IngestResponse:
+        """Upload a single .md, .txt, or .pdf file, extract text, chunk, and index into Qdrant."""
+        return _ingest_single_upload(app.state.vector_store, file)
+
+    @app.post("/ingest/files", response_model=BatchIngestResponse, tags=["rag"])
+    def ingest_files(files: Annotated[list[UploadFile], File()]) -> BatchIngestResponse:
+        """Upload multiple .md, .txt, or .pdf files in one batch and index into Qdrant."""
+        if not files:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="At least one file is required.",
+            )
+        results = [_ingest_single_upload(app.state.vector_store, f) for f in files]
+        return BatchIngestResponse(
+            total_files=len(results),
+            total_chunks=sum(r.chunks_indexed for r in results),
+            results=results,
+        )
+
     @app.post("/query", tags=["rag"])
     def query(payload: QueryRequest):
         """Retrieve relevant context from Qdrant and stream (or return) the LLM answer."""
@@ -165,6 +194,40 @@ def create_app() -> FastAPI:
         )
 
     return app
+
+
+def _ingest_single_upload(vector_store: VectorStore, file: UploadFile) -> IngestResponse:
+    """Shared helper to validate, extract, chunk, and upsert one uploaded file."""
+    filename = file.filename or "uploaded.txt"
+    raw = file.file.read()
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"{filename} exceeds 10 MB limit.",
+        )
+
+    if filename.lower().endswith(".pdf"):
+        reader = PdfReader(io.BytesIO(raw))
+        content = "\n".join(page.extract_text() or "" for page in reader.pages)
+    else:
+        content = raw.decode("utf-8", errors="ignore")
+
+    chunks = chunk_text(content)
+    if not chunks:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{filename} produced zero text chunks.",
+        )
+
+    tracer = get_tracer()
+    doc_id = str(uuid.uuid4())
+    with tracer.start_as_current_span("rag.ingest.file") as span:
+        count = vector_store.upsert_chunks(doc_id=doc_id, filename=filename, chunks=chunks)
+        span.set_attribute("rag.doc_id", doc_id)
+        span.set_attribute("rag.filename", filename)
+        span.set_attribute("rag.chunks_indexed", count)
+
+    return IngestResponse(doc_id=doc_id, filename=filename, chunks_indexed=count)
 
 
 def _run_non_streaming(
