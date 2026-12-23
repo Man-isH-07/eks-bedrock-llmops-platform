@@ -1,0 +1,46 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rag-api
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: llmops-observability
+spec:
+  namespaceSelector:
+    matchNames:
+      - ai-prod
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: rag-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: llmops-cost-guardrails
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: llmops-observability
+spec:
+  groups:
+    - name: llmops.cost.and.latency
+      rules:
+        - alert: HighHourlyLLMSpend
+          expr: sum(increase(llm_estimated_cost_usd_total[1h])) by (namespace) > 1.0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High hourly LLM token spend in namespace {{ $labels.namespace }}"
+            description: "Estimated LLM spend exceeded $1.00 in the last 1h (current: ${{ $value | printf \"%.4f\" }})."
+        - alert: HighLLMTimeToFirstToken
+          expr: histogram_quantile(0.95, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, namespace)) > 3.0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High LLM TTFT p95 in namespace {{ $labels.namespace }}"
+            description: "95th percentile Time-To-First-Token exceeded 3.0s (current: {{ $value | printf \"%.2f\" }}s)."

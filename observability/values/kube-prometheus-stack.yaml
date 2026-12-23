@@ -1,0 +1,80 @@
+# Lightweight kube-prometheus-stack values for local kind (Prometheus + Grafana + Alertmanager)
+prometheus:
+  prometheusSpec:
+    # Discover ServiceMonitors & PrometheusRules across ALL namespaces (e.g., ai-prod)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 2d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 768Mi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  # Uncomment and add your real Slack Incoming Webhook URL in a Kubernetes Secret for live Slack alerts
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ["alertname", "namespace"]
+      group_wait: 15s
+      group_interval: 2m
+      repeat_interval: 1h
+      receiver: "default-logger"
+      routes:
+        - matchers:
+            - severity="warning"
+          receiver: "default-logger"
+    receivers:
+      - name: "default-logger"
+        # Example Slack receiver (keep real webhook URL in a Secret, NEVER in Git):
+        # slack_configs:
+        #   - api_url: "https://hooks.slack.com/services/REPLACE/ME"
+        #     channel: "#llmops-alerts"
+        #     send_resolved: true
+
+grafana:
+  adminPassword: "admin"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  # Pre-wire Tempo (traces) and Loki (logs) alongside Prometheus (default)
+  additionalDataSources:
+    - name: Tempo
+      type: tempo
+      url: http://tempo.monitoring.svc.cluster.local:3100
+      access: proxy
+      jsonData:
+        tracesToLogsV2:
+          datasourceUid: Loki
+          filterByTraceID: true
+    - name: Loki
+      type: loki
+      uid: Loki
+      url: http://loki.monitoring.svc.cluster.local:3100
+      access: proxy
+
+# Disable heavy host components unnecessary on local kind
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
