@@ -1,0 +1,147 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llmops-grafana-dashboard
+  namespace: monitoring
+  labels:
+    # Grafana's sidecar automatically discovers and loads any ConfigMap with this label
+    grafana_dashboard: "1"
+data:
+  llmops-dashboard.json: |
+    {
+      "annotations": { "list": [] },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "links": [],
+      "panels": [
+        {
+          "id": 1,
+          "title": "Estimated LLM Spend (Last 1h, USD)",
+          "type": "stat",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyUSD",
+              "decimals": 4,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.5 },
+                  { "color": "red", "value": 1.0 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(increase(llm_estimated_cost_usd_total[1h])) by (namespace)",
+              "legendFormat": "{{namespace}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Input Tokens (Last 1h)",
+          "type": "stat",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "targets": [
+            {
+              "expr": "sum(increase(llm_input_tokens_total[1h])) by (namespace)",
+              "legendFormat": "{{namespace}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Output Tokens (Last 1h)",
+          "type": "stat",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "targets": [
+            {
+              "expr": "sum(increase(llm_output_tokens_total[1h])) by (namespace)",
+              "legendFormat": "{{namespace}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "TTFT p95 (Seconds)",
+          "type": "stat",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "decimals": 3,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 1.5 },
+                  { "color": "red", "value": 3.0 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, namespace))",
+              "legendFormat": "p95 ({{namespace}})"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Time-To-First-Token Percentiles (p50 vs p95)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "fieldConfig": { "defaults": { "unit": "s" } },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.50, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, model))",
+              "legendFormat": "p50 {{model}}"
+            },
+            {
+              "expr": "histogram_quantile(0.95, sum(rate(llm_ttft_seconds_bucket[5m])) by (le, model))",
+              "legendFormat": "p95 {{model}}"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Token Rate by Namespace & Model (tokens/sec)",
+          "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+          "targets": [
+            {
+              "expr": "sum(rate(llm_input_tokens_total[5m])) by (namespace, model)",
+              "legendFormat": "in {{namespace}}/{{model}}"
+            },
+            {
+              "expr": "sum(rate(llm_output_tokens_total[5m])) by (namespace, model)",
+              "legendFormat": "out {{namespace}}/{{model}}"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "RAG API Live Logs (Loki via Alloy)",
+          "type": "logs",
+          "datasource": { "type": "loki", "uid": "Loki" },
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 13 },
+          "targets": [
+            {
+              "expr": "{namespace=\"ai-prod\", container=\"rag-api\"}",
+              "refId": "A"
+            }
+          ]
+        }
+      ],
+      "refresh": "10s",
+      "schemaVersion": 39,
+      "tags": ["llmops", "bedrock", "eks"],
+      "time": { "from": "now-1h", "to": "now" },
+      "title": "GenAI & RAG Platform — LLMOps Observability",
+      "uid": "llmops-genai-platform"
+    }

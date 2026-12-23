@@ -49,10 +49,10 @@ grafana:
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
+      memory: 192Mi
     limits:
       cpu: 300m
-      memory: 256Mi
+      memory: 512Mi
   # Pre-wire Tempo (traces) and Loki (logs) alongside Prometheus (default)
   additionalDataSources:
     - name: Tempo
