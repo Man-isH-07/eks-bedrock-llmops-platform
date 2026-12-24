@@ -35,7 +35,15 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.networkPolicy.qdrantPort }}
-    # 3. Grafana Alloy OTLP collector in `monitoring` namespace
+    # 3. LiteLLM AI Gateway in `ai-gateway` namespace
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.gatewayPort }}
+    # 4. Grafana Alloy OTLP collector in `monitoring` namespace
     - to:
         - namespaceSelector:
             matchLabels:

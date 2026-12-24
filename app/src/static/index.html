@@ -654,7 +654,11 @@
         ></textarea>
         <div class="composer-toolbar">
           <div class="composer-left">
-            <span>Context:</span>
+            <span>Mode:</span>
+            <select id="modeSelect" title="Query Mode">
+              <option value="rag" selected>RAG Stream</option>
+              <option value="agent">Agent (LangGraph)</option>
+            </select>
             <select id="topKSelect" title="Top-K chunks">
               <option value="2">Top 2 chunks</option>
               <option value="3" selected>Top 3 chunks</option>
@@ -684,6 +688,7 @@
     const emptyState = document.getElementById("emptyState");
     const queryForm = document.getElementById("queryForm");
     const questionInput = document.getElementById("questionInput");
+    const modeSelect = document.getElementById("modeSelect");
     const topKSelect = document.getElementById("topKSelect");
     const sendBtn = document.getElementById("sendBtn");
 
@@ -940,6 +945,39 @@
       let started = false;
 
       try {
+        if (modeSelect.value === "agent") {
+          const res = await fetch("/agent/query", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question,
+              session_id: `chat-${activeChat.id}`,
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const evt = await res.json();
+          aiMsg.bubble.textContent = evt.answer;
+          aiRecord.text = evt.answer;
+          aiRecord.sources = evt.sources || [];
+          aiRecord.sources.forEach((s) => addSourceBadge(aiMsg.meta, s));
+          if (evt.steps && evt.steps.length) {
+            const stepBadge = document.createElement("span");
+            stepBadge.className = "badge";
+            stepBadge.textContent = `Graph: ${evt.steps.join(" → ")}${evt.tool_used ? ` (${evt.tool_used})` : ""}`;
+            aiMsg.meta.appendChild(stepBadge);
+          }
+          aiRecord.stats = evt;
+          sessionQueries += 1;
+          sessionTokens += evt.input_tokens + evt.output_tokens;
+          sessionCost += evt.estimated_cost_usd;
+          document.getElementById("statQueries").textContent = sessionQueries;
+          document.getElementById("statTokens").textContent = sessionTokens;
+          document.getElementById("statTtft").textContent = `${Math.round(evt.ttft_seconds * 1000)} ms`;
+          document.getElementById("statCost").textContent = `$${sessionCost.toFixed(5)}`;
+          addStatsBadge(aiMsg.meta, evt);
+          return;
+        }
+
         const res = await fetch("/query", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

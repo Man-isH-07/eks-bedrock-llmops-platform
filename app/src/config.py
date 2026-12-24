@@ -22,10 +22,21 @@ class Settings(BaseSettings):
 
     # LLM provider toggle:
     # - "mock"    -> strict ₹0 local testing on kind / pytest (no AWS call)
-    # - "bedrock" -> real Amazon Bedrock streaming via EKS Pod Identity
-    llm_provider: Literal["mock", "bedrock"] = "mock"
+    # - "bedrock" -> direct Amazon Bedrock streaming via EKS Pod Identity
+    # - "gateway" -> LiteLLM AI Gateway proxy (ai-gateway namespace)
+    llm_provider: Literal["mock", "bedrock", "gateway"] = "mock"
     bedrock_model_id: str = "anthropic.claude-3-5-sonnet-20240620-v1:0"
     bedrock_max_tokens: int = 512
+
+    # LiteLLM AI Gateway settings (used when llm_provider == "gateway")
+    gateway_url: str = "http://litellm.ai-gateway.svc.cluster.local:4000"
+    gateway_model: str = "rag-default"
+    gateway_api_key: str = ""
+
+    # Optional Langfuse AI-native tracing (no-ops cleanly if keys are empty)
+    langfuse_host: str = ""
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
 
     # Qdrant vector database (in-cluster service DNS in k8s, localhost locally)
     qdrant_url: str = "http://localhost:6333"

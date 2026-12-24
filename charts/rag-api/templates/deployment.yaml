@@ -39,6 +39,24 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.gatewaySecretName }}
+                  key: gateway-api-key
+                  optional: true
+            - name: LANGFUSE_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.langfuseSecretName }}
+                  key: public-key
+                  optional: true
+            - name: LANGFUSE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.langfuseSecretName }}
+                  key: secret-key
+                  optional: true
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.liveness.path }}

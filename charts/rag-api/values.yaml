@@ -23,8 +23,15 @@ config:
   # Cross-namespace Kubernetes DNS pointing to Qdrant in `vector-db` namespace
   qdrantUrl: http://qdrant.vector-db.svc.cluster.local:6333
   qdrantCollection: rag_docs
+  gatewayUrl: http://litellm.ai-gateway.svc.cluster.local:4000
+  gatewayModel: rag-default
+  langfuseHost: ""
   enableTracing: false
   otlpEndpoint: ""
+
+secrets:
+  gatewaySecretName: rag-api-secrets
+  langfuseSecretName: langfuse-secrets
 
 podSecurityContext:
   runAsNonRoot: true
@@ -67,5 +74,7 @@ networkPolicy:
   enabled: true
   qdrantNamespace: vector-db
   qdrantPort: 6333
+  gatewayNamespace: ai-gateway
+  gatewayPort: 4000
   alloyNamespace: monitoring
   alloyOtlpPort: 4317

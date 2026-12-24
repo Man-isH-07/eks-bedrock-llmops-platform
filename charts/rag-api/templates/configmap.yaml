@@ -12,5 +12,8 @@ data:
   BEDROCK_MAX_TOKENS: {{ .Values.config.bedrockMaxTokens | quote }}
   QDRANT_URL: {{ .Values.config.qdrantUrl | quote }}
   QDRANT_COLLECTION: {{ .Values.config.qdrantCollection | quote }}
+  GATEWAY_URL: {{ .Values.config.gatewayUrl | quote }}
+  GATEWAY_MODEL: {{ .Values.config.gatewayModel | quote }}
+  LANGFUSE_HOST: {{ .Values.config.langfuseHost | quote }}
   ENABLE_TRACING: {{ .Values.config.enableTracing | quote }}
   OTLP_ENDPOINT: {{ .Values.config.otlpEndpoint | quote }}

@@ -14,6 +14,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
+from src.agent import LangGraphRAGAgent
 from src.config import Settings, get_settings
 from src.llm import LLMClient, get_llm_client
 from src.metrics import record_llm_usage
@@ -65,6 +66,19 @@ class QueryResponse(BaseModel):
     estimated_cost_usd: float
 
 
+class AgentQueryRequest(BaseModel):
+    """Payload for stateful LangGraph Agentic RAG with tools and session memory."""
+
+    question: str = Field(..., min_length=1)
+    session_id: str = Field(default="default-session", min_length=1)
+
+
+class AgentQueryResponse(QueryResponse):
+    steps: list[str]
+    tool_used: str | None = None
+    session_id: str
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize shared clients once at startup (replaces legacy @app.on_event)."""
@@ -72,6 +86,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.settings = settings
     app.state.vector_store = VectorStore(settings)
     app.state.llm_client = get_llm_client(settings)
+    app.state.agent = LangGraphRAGAgent(
+        settings=settings,
+        vector_store=app.state.vector_store,
+        llm_client=app.state.llm_client,
+    )
     yield
 
 
@@ -191,6 +210,26 @@ def create_app() -> FastAPI:
                 llm_client=llm_client,
             ),
             media_type="text/event-stream",
+        )
+
+    @app.post("/agent/query", response_model=AgentQueryResponse, tags=["agent"])
+    def agent_query(payload: AgentQueryRequest) -> AgentQueryResponse:
+        """Run stateful LangGraph Agentic RAG with query rewriting, tools, and session memory."""
+        agent: LangGraphRAGAgent = app.state.agent
+        # Ensure agent shares any runtime-swapped vector_store (e.g., in tests)
+        agent._vector_store = app.state.vector_store
+        result = agent.run(question=payload.question, session_id=payload.session_id)
+        return AgentQueryResponse(
+            answer=result.answer,
+            sources=[SourceRef(**s) for s in result.sources],
+            steps=result.steps,
+            tool_used=result.tool_used,
+            session_id=result.session_id,
+            model=result.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            ttft_seconds=result.ttft_seconds,
+            estimated_cost_usd=result.estimated_cost_usd,
         )
 
     return app

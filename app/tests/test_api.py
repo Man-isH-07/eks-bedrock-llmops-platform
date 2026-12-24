@@ -152,6 +152,31 @@ def test_ingest_multiple_files_mixed_formats(client: TestClient) -> None:
     assert [r["filename"] for r in body["results"]] == ["vpc.md", "notes.txt"]
 
 
+def test_agent_query_with_tools_and_session_memory(client: TestClient) -> None:
+    client.post(
+        "/ingest",
+        json={"filename": "eks.md", "content": "EKS Pod Identity enforces ABAC in ai-prod."},
+    )
+
+    resp1 = client.post(
+        "/agent/query",
+        json={"question": "What are the active platform guardrails?", "session_id": "sess-1"},
+    )
+    assert resp1.status_code == 200
+    b1 = resp1.json()
+    assert b1["session_id"] == "sess-1"
+    assert b1["tool_used"] == "list_platform_guardrails"
+    assert b1["steps"] == ["retrieve", "use_tool", "generate"]
+    assert "Active Platform Guardrails" in b1["answer"]
+
+    resp2 = client.post(
+        "/agent/query",
+        json={"question": "Tell me more about EKS Pod Identity", "session_id": "sess-1"},
+    )
+    assert resp2.status_code == 200
+    assert "generate" in resp2.json()["steps"]
+
+
 def test_chunk_text_edge_cases() -> None:
     assert chunk_text("   ") == []
     with pytest.raises(ValueError):

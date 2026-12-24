@@ -1,11 +1,13 @@
 """Pluggable LLM streaming clients: Amazon Bedrock (prod) and Mock (₹0 local/CI)."""
 
+import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Protocol
 
 import boto3
+import httpx
 
 from src.config import Settings
 
@@ -130,8 +132,72 @@ class BedrockLLMClient:
         )
 
 
+class GatewayLLMClient:
+    """OpenAI-compatible streaming client routing through the LiteLLM AI Gateway."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._url = f"{settings.gateway_url.rstrip('/')}/v1/chat/completions"
+        self._model = settings.gateway_model
+        self._api_key = settings.gateway_api_key
+        self._max_tokens = settings.bedrock_max_tokens
+
+    def stream_answer(self, question: str, contexts: list[str]) -> Iterator[StreamEvent]:
+        start = time.perf_counter()
+        prompt = build_rag_prompt(question, contexts)
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+
+        payload = {
+            "model": self._model,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": self._max_tokens,
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+
+        ttft: float | None = None
+        input_tokens = max(1, len(prompt.split()))
+        output_tokens = 0
+
+        with httpx.stream("POST", self._url, json=payload, headers=headers, timeout=60.0) as resp:
+            resp.raise_for_status()
+            for line in resp.iter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data_str = line.removeprefix("data: ").strip()
+                if data_str == "[DONE]":
+                    break
+                chunk = json.loads(data_str)
+
+                usage = chunk.get("usage") or {}
+                if usage:
+                    input_tokens = int(usage.get("prompt_tokens", input_tokens))
+                    output_tokens = int(usage.get("completion_tokens", output_tokens))
+
+                choices = chunk.get("choices") or []
+                if choices:
+                    delta = choices[0].get("delta", {}).get("content") or ""
+                    if delta:
+                        if ttft is None:
+                            ttft = time.perf_counter() - start
+                        output_tokens += 1
+                        yield StreamEvent(text_delta=delta, model_id=self._model)
+
+        yield StreamEvent(
+            is_final=True,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            ttft_seconds=ttft or (time.perf_counter() - start),
+            model_id=self._model,
+        )
+
+
 def get_llm_client(settings: Settings) -> LLMClient:
     """Factory returning the configured LLM adapter."""
     if settings.llm_provider == "bedrock":
         return BedrockLLMClient(settings)
+    if settings.llm_provider == "gateway":
+        return GatewayLLMClient(settings)
     return MockLLMClient()
