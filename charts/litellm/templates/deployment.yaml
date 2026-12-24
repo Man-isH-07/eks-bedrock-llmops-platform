@@ -31,7 +31,7 @@ spec:
               value: {{ .Values.env.awsRegion | quote }}
             # Use LiteLLM's bundled cost map instead of fetching from GitHub on startup
             - name: LITELLM_LOCAL_MODEL_COST_MAP
-              value: "True"
+              value: "true"
             {{- if .Values.env.langfuseHost }}
             - name: LANGFUSE_HOST
               value: {{ .Values.env.langfuseHost | quote }}
@@ -40,17 +40,22 @@ spec:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
+          # Give LiteLLM up to 150s to finish cold-start imports before liveness runs
+          startupProbe:
+            httpGet:
+              path: /health/liveliness
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /health/liveliness
               port: http
-            initialDelaySeconds: 30
             periodSeconds: 20
           readinessProbe:
             httpGet:
               path: /health/readiness
               port: http
-            initialDelaySeconds: 20
             periodSeconds: 15
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
