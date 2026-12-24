@@ -32,11 +32,11 @@ litellmConfig:
 
 resources:
   requests:
-    cpu: 100m
-    memory: 256Mi
+    cpu: 150m
+    memory: 384Mi
   limits:
-    cpu: 500m
-    memory: 768Mi
+    cpu: 1000m
+    memory: 1Gi
 
 networkPolicy:
   enabled: true
