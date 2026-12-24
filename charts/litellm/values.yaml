@@ -17,6 +17,8 @@ env:
   awsRegion: ap-south-1
   # Optional: point to Langfuse when enabled
   langfuseHost: ""
+  masterKeySecretName: litellm-secrets
+  masterKeySecretKey: master-key
 
 # LiteLLM config.yaml rendered into a ConfigMap
 litellmConfig:

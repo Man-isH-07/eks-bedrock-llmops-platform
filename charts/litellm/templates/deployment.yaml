@@ -32,6 +32,12 @@ spec:
             # Use LiteLLM's bundled cost map instead of fetching from GitHub on startup
             - name: LITELLM_LOCAL_MODEL_COST_MAP
               value: "true"
+            # Zero-Trust: master key injected from a Kubernetes Secret (never hardcoded in Git)
+            - name: LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.env.masterKeySecretName }}
+                  key: {{ .Values.env.masterKeySecretKey }}
             {{- if .Values.env.langfuseHost }}
             - name: LANGFUSE_HOST
               value: {{ .Values.env.langfuseHost | quote }}
