@@ -7,7 +7,7 @@ image:
   pullPolicy: Never
 
 config:
-  llmProvider: mock
+  llmProvider: gateway
   enableTracing: true
   otlpEndpoint: alloy.monitoring.svc.cluster.local:4317
 
