@@ -1,0 +1,90 @@
+================================================================================
+EKS + Bedrock LLMOps Platform — Handy Commands Cheat Sheet
+================================================================================
+
+--------------------------------------------------------------------------------
+1. PORT-FORWARDING (Open UIs Locally)
+--------------------------------------------------------------------------------
+# RAG Chat & Upload UI (http://localhost:8000)
+kubectl port-forward -n ai-prod svc/rag-api 8000:8000
+
+# Grafana (http://localhost:3000  |  user: admin  |  pass: admin)
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+
+# Argo CD UI (https://localhost:8088  |  user: admin)
+kubectl port-forward svc/argocd-server -n argocd 8088:443
+# Get Argo CD admin password:
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
+KR-Xv5b12Clui2Gx
+# Prometheus UI (http://localhost:9090)
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
+
+# Alertmanager UI (http://localhost:9093)
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-alertmanager 9093:9093
+
+# Qdrant Dashboard (http://localhost:6333/dashboard)
+kubectl port-forward -n vector-db svc/qdrant 6333:6333
+
+# LiteLLM AI Gateway (http://localhost:4000)
+kubectl port-forward -n ai-gateway svc/litellm 4000:4000
+
+
+--------------------------------------------------------------------------------
+2. REBUILD RAG-API IMAGE & RELOAD INTO KIND
+--------------------------------------------------------------------------------
+docker build -t eks-bedrock-rag-api:0.1.0 ./app
+kind load docker-image eks-bedrock-rag-api:0.1.0 --name eks-bedrock-llmops
+kubectl rollout restart deployment/rag-api -n ai-prod
+kubectl rollout status deployment/rag-api -n ai-prod
+
+
+--------------------------------------------------------------------------------
+3. PYTHON APP (uv, Lint, Tests, Load Test)
+--------------------------------------------------------------------------------
+cd app && uv sync
+cd app && uv run ruff check .
+cd app && uv run pytest -v
+
+# Generate traffic for Grafana / Tempo / Loki (keep rag-api port-forward running)
+python3 scripts/load_test.py --rounds 5
+
+
+--------------------------------------------------------------------------------
+4. KIND CLUSTER & OBSERVABILITY STATUS / LOGS
+--------------------------------------------------------------------------------
+kubectl get nodes
+kubectl get pods -A
+kubectl get pods -n ai-prod
+kubectl get pods -n vector-db
+kubectl get pods -n monitoring
+kubectl get pods -n ai-gateway
+
+# Tail rag-api logs
+kubectl logs -n ai-prod -l app.kubernetes.io/component=rag-api -f
+
+# Apply dashboard & alert rules
+kubectl apply -f observability/alerts/rag-api-monitoring.yaml
+kubectl apply -f observability/dashboards/llmops-dashboard-cm.yaml
+
+
+--------------------------------------------------------------------------------
+5. HELM LINT & TERRAFORM STATIC CHECKS (₹0)
+--------------------------------------------------------------------------------
+helm lint charts/rag-api -f charts/rag-api/values-kind.yaml
+helm lint charts/rag-api -f charts/rag-api/values-eks.yaml
+helm lint charts/qdrant -f charts/qdrant/values-kind.yaml
+helm lint charts/litellm -f charts/litellm/values-kind.yaml
+
+terraform fmt -check -recursive infra/
+terraform -chdir=infra/envs/dev init -backend=false
+terraform -chdir=infra/envs/dev validate
+
+
+--------------------------------------------------------------------------------
+6. TEARDOWN / CLEANUP
+--------------------------------------------------------------------------------
+# Delete local kind cluster (keeps Docker image)
+kind delete cluster --name eks-bedrock-llmops
+
+# Recreate kind cluster later
+kind create cluster --config scripts/kind-config.yaml
