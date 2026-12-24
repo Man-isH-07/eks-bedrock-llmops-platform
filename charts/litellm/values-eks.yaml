@@ -1,0 +1,20 @@
+# Production EKS override (routes rag-default -> Amazon Bedrock via EKS Pod Identity)
+replicaCount: 2
+
+litellmConfig:
+  model_list:
+    - model_name: rag-default
+      litellm_params:
+        model: bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0
+        aws_region_name: ap-south-1
+    - model_name: rag-fallback
+      litellm_params:
+        model: bedrock/amazon.nova-micro-v1:0
+        aws_region_name: ap-south-1
+  router_settings:
+    fallbacks:
+      - rag-default: ["rag-fallback"]
+    num_retries: 2
+  litellm_settings:
+    drop_params: true
+    callbacks: ["prometheus"]

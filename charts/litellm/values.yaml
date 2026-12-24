@@ -1,0 +1,44 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/berriai/litellm
+  tag: "main-stable"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: litellm-gateway-sa
+
+service:
+  type: ClusterIP
+  port: 4000
+
+env:
+  awsRegion: ap-south-1
+  # Optional: point to Langfuse when enabled
+  langfuseHost: ""
+
+# LiteLLM config.yaml rendered into a ConfigMap
+litellmConfig:
+  model_list:
+    - model_name: rag-default
+      litellm_params:
+        model: openai/mock-bedrock
+        api_key: mock-key
+        mock_response: "[LiteLLM Gateway Mock] Grounded answer routed via LiteLLM Proxy."
+  litellm_settings:
+    drop_params: true
+    set_verbose: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+networkPolicy:
+  enabled: true
+  allowedNamespace: ai-prod
+  allowedComponent: rag-api

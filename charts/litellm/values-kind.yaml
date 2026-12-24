@@ -1,0 +1,13 @@
+# Local kind override (₹0 mode: mock_response inside LiteLLM, zero external API calls)
+replicaCount: 1
+
+litellmConfig:
+  model_list:
+    - model_name: rag-default
+      litellm_params:
+        model: openai/mock-bedrock
+        api_key: mock-key
+        mock_response: "[LiteLLM Gateway] Grounded response routed cleanly through the AI Gateway."
+  litellm_settings:
+    drop_params: true
+    set_verbose: false

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: litellm
+description: LiteLLM AI Gateway proxy for unified model routing, fallbacks, and spend governance.
+type: application
+version: 0.1.0
+appVersion: "main-stable"
