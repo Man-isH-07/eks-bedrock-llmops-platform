@@ -8,6 +8,8 @@ Designed with a **Hybrid FinOps Architecture**: full production AWS EKS Terrafor
 
 ## Architecture
 
+![Zero-Trust GenAI & RAG Platform Architecture](./images/architecture/eks-bedrock-llmops-architecture.png)
+
 ```mermaid
 flowchart LR
   User["User / UI (Gemini-style Chat)"] -->|"POST /query or /agent/query"| RagAPI["rag-api (ai-prod ns)\nFastAPI + LangGraph + OTel"]
@@ -30,6 +32,28 @@ flowchart LR
     Gateway -->|"PrivateLink VPC Endpoint\n(10.0.x.x ENI)"| Bedrock["Amazon Bedrock\n(Claude 3.5 Sonnet / Nova)"]
     RagAPI -->|"Free S3 Gateway Endpoint"| S3["S3 RAG Docs Bucket"]
   end
+```
+
+### Zero-Trust Identity & PrivateLink Request Flow
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Pod as Pod (ai-prod / rag-api-sa)
+  participant DefPod as Pod (default ns)
+  participant Agent as eks-pod-identity-agent
+  participant STS as AWS STS (Pod Identity)
+  participant IAM as IAM ABAC Policy Check
+  participant VPCE as PrivateLink ENI (10.0.x.x)
+  participant AWS as Bedrock / S3
+
+  Pod->>Agent: Request AWS credentials
+  Agent->>STS: sts:AssumeRole + sts:TagSession (kubernetes-namespace=ai-prod)
+  STS-->>Pod: Short-lived temp creds + session tags
+  Pod->>VPCE: HTTPS :443 bedrock-runtime (resolves to 10.0.x.x)
+  VPCE->>IAM: Evaluate aws:PrincipalTag/kubernetes-namespace == ai-prod
+  IAM-->>AWS: Allowed -> InvokeModel / S3 ListBucket
+  DefPod->>AWS: Attempt S3/Bedrock call
+  IAM-->>DefPod: Denied (NoCredentials / AccessDenied)
 ```
 
 ---
