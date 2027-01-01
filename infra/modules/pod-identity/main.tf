@@ -37,8 +37,8 @@ resource "aws_s3_bucket_public_access_block" "rag_docs" {
 # 2. Trust Policy for EKS Pod Identity
 #    - Service principal: pods.eks.amazonaws.com (NOT an OIDC provider ARN!)
 #    - sts:AssumeRole: lets EKS mint temporary creds for the pod
-#    - sts:TagSession: CRITICAL — injects aws:PrincipalTag/eks-namespace,
-#      eks-service-account, and eks-cluster-name into the pod's session!
+#    - sts:TagSession: CRITICAL — injects aws:PrincipalTag/kubernetes-namespace,
+#      kubernetes-service-account, and eks-cluster-name into the pod's session!
 # ---------------------------------------------------------------------------
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
@@ -63,7 +63,7 @@ resource "aws_iam_role" "rag_workload" {
 # ---------------------------------------------------------------------------
 # 3. Least-Privilege + ABAC Permissions Policy
 #    Even if someone mistakenly associates this role with `default` namespace,
-#    the aws:PrincipalTag/eks-namespace condition blocks Bedrock & S3 access!
+#    the aws:PrincipalTag/kubernetes-namespace condition blocks Bedrock & S3 access!
 # ---------------------------------------------------------------------------
 data "aws_iam_policy_document" "rag_workload_permissions" {
   # Exact Bedrock models only — includes response streaming for real TTFT metrics
@@ -78,7 +78,7 @@ data "aws_iam_policy_document" "rag_workload_permissions" {
 
     condition {
       test     = "StringEquals"
-      variable = "aws:PrincipalTag/eks-namespace"
+      variable = "aws:PrincipalTag/kubernetes-namespace"
       values   = var.allowed_namespaces
     }
   }
@@ -95,7 +95,7 @@ data "aws_iam_policy_document" "rag_workload_permissions" {
 
     condition {
       test     = "StringEquals"
-      variable = "aws:PrincipalTag/eks-namespace"
+      variable = "aws:PrincipalTag/kubernetes-namespace"
       values   = var.allowed_namespaces
     }
   }
@@ -108,7 +108,7 @@ data "aws_iam_policy_document" "rag_workload_permissions" {
 
     condition {
       test     = "StringEquals"
-      variable = "aws:PrincipalTag/eks-namespace"
+      variable = "aws:PrincipalTag/kubernetes-namespace"
       values   = var.allowed_namespaces
     }
   }

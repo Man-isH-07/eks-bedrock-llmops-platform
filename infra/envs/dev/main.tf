@@ -58,3 +58,11 @@ module "privatelink" {
   enable_bedrock_endpoint = true
   enable_s3_endpoint      = true
 }
+
+# 5. Container Registry (ECR with scan-on-push, immutable tags, and lifecycle cleanup)
+module "ecr" {
+  source = "../../modules/ecr"
+
+  repository_name = "${local.name_prefix}-rag-api"
+  force_delete    = true
+}

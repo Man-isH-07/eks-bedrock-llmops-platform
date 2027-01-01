@@ -32,3 +32,8 @@ output "s3_vpce_id" {
   description = "Free Gateway Endpoint ID for S3."
   value       = module.privatelink.s3_endpoint_id
 }
+
+output "ecr_repository_url" {
+  description = "Private ECR repository URL for rag-api."
+  value       = module.ecr.repository_url
+}
