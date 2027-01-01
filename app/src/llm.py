@@ -160,6 +160,7 @@ class GatewayLLMClient:
         ttft: float | None = None
         input_tokens = max(1, len(prompt.split()))
         output_tokens = 0
+        collected: list[str] = []
 
         with httpx.stream("POST", self._url, json=payload, headers=headers, timeout=60.0) as resp:
             resp.raise_for_status()
@@ -183,7 +184,16 @@ class GatewayLLMClient:
                         if ttft is None:
                             ttft = time.perf_counter() - start
                         output_tokens += 1
+                        collected.append(delta)
                         yield StreamEvent(text_delta=delta, model_id=self._model)
+
+        # When LiteLLM runs in offline mock_response mode, append a concise summary
+        # of the top Qdrant chunks so the UI still displays grounded document context.
+        full_text = "".join(collected)
+        if "[LiteLLM Gateway]" in full_text and contexts:
+            excerpts = "\n".join(f"• {c[:220].strip()}..." for c in contexts[:2])
+            summary = f"\n\nGrounded Context Summary:\n{excerpts}"
+            yield StreamEvent(text_delta=summary, model_id=self._model)
 
         yield StreamEvent(
             is_final=True,

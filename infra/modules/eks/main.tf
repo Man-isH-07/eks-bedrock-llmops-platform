@@ -82,3 +82,23 @@ resource "aws_eks_addon" "pod_identity" {
 
   depends_on = [aws_eks_node_group.this]
 }
+
+# Bind EBS CSI Controller to its IAM role via EKS Pod Identity (no IRSA needed)
+resource "aws_eks_pod_identity_association" "ebs_csi" {
+  cluster_name    = aws_eks_cluster.this.name
+  namespace       = "kube-system"
+  service_account = "ebs-csi-controller-sa"
+  role_arn        = aws_iam_role.ebs_csi.arn
+}
+
+resource "aws_eks_addon" "ebs_csi" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "aws-ebs-csi-driver"
+
+  depends_on = [
+    aws_eks_node_group.this,
+    aws_eks_addon.pod_identity,
+    aws_eks_pod_identity_association.ebs_csi,
+    aws_iam_role_policy_attachment.ebs_csi,
+  ]
+}
