@@ -4,6 +4,12 @@ variable "aws_region" {
   default     = "ap-south-1"
 }
 
+variable "allowed_account_ids" {
+  description = "Optional hard guardrail list of AWS Account IDs Terraform is permitted to modify."
+  type        = list(string)
+  default     = []
+}
+
 variable "project_name" {
   description = "Short project identifier used in resource names and tags."
   type        = string
@@ -50,6 +56,8 @@ variable "allowed_model_arns" {
   description = "Exact Amazon Bedrock foundation model ARNs allowed for ai-prod pods."
   type        = list(string)
   default = [
+    "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-micro-v1:0",
+    "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-5-haiku-20241022-v1:0",
     "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0",
     "arn:aws:bedrock:ap-south-1::foundation-model/amazon.titan-embed-text-v2:0",
   ]

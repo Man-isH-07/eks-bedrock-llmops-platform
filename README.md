@@ -108,6 +108,8 @@ flowchart LR
 
 ---
 
-## Proof Artifacts (`/docs`)
+## Proof Artifacts (`/docs` & `/images`)
+* [Local `kind` Setup & Verification Guide (₹0 Mode)](./docs/LOCAL_KIND_GUIDE.md)
 * [Argo CD AWS IAM Identity Center SSO Guide](./docs/ARGOCD_AWS_SSO.md)
-* Add your captured screenshots to `docs/` (`grafana-llmops.png`, `argocd-healthy.png`, `rag-ui.png`) to complete your portfolio showcase.
+* Local `kind` screenshots in [`images/kind/`](./images/kind/) (`argocd.png`, `grafana.png`, `rag-ui-1.png`, `rag-ui-2.png`)
+* Live AWS EKS + Pod Identity + PrivateLink screenshots in [`images/eks/`](./images/eks/)
