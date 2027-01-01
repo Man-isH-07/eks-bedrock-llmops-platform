@@ -156,4 +156,5 @@ sequenceDiagram
 
 * [Local `kind` Setup & Verification Guide (₹0 Mode)](./docs/LOCAL_KIND_GUIDE.md)
 * [Argo CD AWS IAM Identity Center SSO Guide](./docs/ARGOCD_AWS_SSO.md)
+* [Architecture & Engineering Q&A](./docs/ARCHITECTURE_QNA.md)
 * Full 21-screenshot AWS EKS verification gallery in [`images/eks/`](./images/eks/) and local `kind` captures in [`images/kind/`](./images/kind/).
