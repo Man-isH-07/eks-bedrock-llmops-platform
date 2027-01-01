@@ -25,7 +25,7 @@ flowchart LR
   end
 
   subgraph AWS["AWS Private Backbone (EKS Production)"]
-    PodID["EKS Pod Identity\n(pods.eks.amazonaws.com + ABAC eks-namespace)"] -.->|"Short-lived creds"| RagAPI
+    PodID["EKS Pod Identity\n(pods.eks.amazonaws.com + ABAC kubernetes-namespace)"] -.->|"Short-lived creds"| RagAPI
     PodID -.->|"Short-lived creds"| Gateway
     Gateway -->|"PrivateLink VPC Endpoint\n(10.0.x.x ENI)"| Bedrock["Amazon Bedrock\n(Claude 3.5 Sonnet / Nova)"]
     RagAPI -->|"Free S3 Gateway Endpoint"| S3["S3 RAG Docs Bucket"]
@@ -38,7 +38,7 @@ flowchart LR
 
 | Decision | Why This Choice | Alternative Rejected & Why |
 | :--- | :--- | :--- |
-| **EKS Pod Identity over IRSA** | Uses `pods.eks.amazonaws.com` with `sts:AssumeRole` + `sts:TagSession` (`aws:PrincipalTag/eks-namespace`) — zero per-cluster OIDC boilerplate and clean cross-cluster role reuse. | **IRSA:** Requires an OIDC provider per cluster, complex trust string conditions, and ServiceAccount annotations. |
+| **EKS Pod Identity over IRSA** | Uses `pods.eks.amazonaws.com` with `sts:AssumeRole` + `sts:TagSession` (`aws:PrincipalTag/kubernetes-namespace`) — zero per-cluster OIDC boilerplate and clean cross-cluster role reuse. | **IRSA:** Requires an OIDC provider per cluster, complex trust string conditions, and ServiceAccount annotations. |
 | **AWS PrivateLink + S3 Gateway Endpoint** | Resolves `bedrock-runtime` to private `10.0.x.x` ENIs (`private_dns_enabled = true`) so prompts/responses stay off the public internet; S3 Gateway Endpoint is ₹0 and bypasses NAT. | **Public AWS Endpoints via NAT GW:** Exposes inference path to internet egress and incurs per-GB NAT data-processing fees. |
 | **Single NAT Gateway in `dev`** | `single_nat_gateway = true` cuts dev NAT hourly cost by 50%, while keeping separate per-AZ route tables so switching to HA per-AZ NAT in `prod` is a 1-line variable change. | **Per-AZ NAT in `dev`:** Doubles idle NAT hourly cost during non-production testing. |
 | **LiteLLM AI Gateway vs. ALB/API GW** | Understands LLM semantics: token/USD budgets, unified OpenAI-compatible API, model fallbacks (`Claude` → `Nova`), and virtual keys. | **ALB / AWS API Gateway:** Only understands HTTP requests/bytes — cannot rate-limit by tokens or fail over models. |
@@ -54,9 +54,10 @@ flowchart LR
 │   ├── bootstrap/                 # S3 remote state bucket + DynamoDB lock table (Free Tier)
 │   ├── modules/
 │   │   ├── vpc/                   # Multi-AZ VPC, public/private subnets, IGW, NAT toggle, route tables
-│   │   ├── eks/                   # EKS control plane, Spot node group, eks-pod-identity-agent add-on
-│   │   ├── pod-identity/          # Least-privilege Bedrock/S3 IAM + ABAC (aws:PrincipalTag/eks-namespace)
-│   │   └── privatelink/           # Bedrock Interface Endpoint (443 from VPC) + free S3 Gateway Endpoint
+│   │   ├── eks/                   # EKS 1.32, AL2023 Spot nodes, Pod Identity & EBS CSI Driver add-ons
+│   │   ├── pod-identity/          # Least-privilege Bedrock/S3 IAM + ABAC (aws:PrincipalTag/kubernetes-namespace)
+│   │   ├── privatelink/           # Bedrock Interface Endpoint (443 from VPC) + free S3 Gateway Endpoint
+│   │   └── ecr/                   # Private ECR repo (immutable tags, scan-on-push, lifecycle cleanup)
 │   └── envs/dev/                  # Root environment wiring all modules to S3+DynamoDB backend
 ├── app/
 │   ├── pyproject.toml             # Managed with uv (FastAPI, boto3, qdrant-client, LangGraph, Langfuse, OTel)
@@ -83,7 +84,11 @@ flowchart LR
 │   ├── load_test.py               # Traffic generator for Prometheus, Tempo, and Loki
 │   └── destroy.sh                 # Safe EKS teardown (deletes Ingresses/LBs before terraform destroy)
 ├── docs/
+│   ├── LOCAL_KIND_GUIDE.md        # Step-by-step ₹0 local kind setup & verification guide
 │   └── ARGOCD_AWS_SSO.md          # Enterprise AWS IAM Identity Center (SAML + MFA) guide for Argo CD
+├── images/
+│   ├── kind/                      # Local kind screenshots (Argo CD, Grafana, RAG UI)
+│   └── eks/                       # 21 live AWS EKS verification screenshots
 └── .github/workflows/ci.yml       # CI: ruff + pytest, helm lint, terraform fmt/validate + Checkov
 ```
 
@@ -108,8 +113,23 @@ flowchart LR
 
 ---
 
-## Proof Artifacts (`/docs` & `/images`)
+## Real-World Debugging Notes (Verified on Live AWS EKS)
+* **EKS Pod Identity ABAC Tag Key (`kubernetes-namespace` vs. `eks-namespace`):** `pods.eks.amazonaws.com` injects `aws:PrincipalTag/kubernetes-namespace` during `sts:TagSession`. Testing live on EKS caught this immediately when S3/Bedrock returned `AccessDenied` under `eks-namespace`; updating the IAM condition to `kubernetes-namespace` resolved it.
+* **EKS `AL2_x86_64` AMI Retirement:** Creating a managed node group without `ami_type` failed on EKS `1.31` (`Requested AMI ... is not supported`). Upgrading to **EKS `1.32`** with `ami_type = "AL2023_x86_64_STANDARD"` resolved node provisioning.
+* **Encrypted EBS `gp3` for Stateful Qdrant:** EKS requires the `aws-ebs-csi-driver` add-on (wired via EKS Pod Identity for `kube-system/ebs-csi-controller-sa`) plus a `gp3` `StorageClass` before `StatefulSet` PVCs can bind.
+
+---
+
+## Visual Proof (`images/eks/` & `images/kind/`)
+
+| VPC Resource Map (Public/Private Subnets + NAT + IGW) | Argo CD GitOps on Live EKS (All 3 Apps Healthy) |
+| :---: | :---: |
+| ![VPC Resource Map](./images/eks/05-vpc-resource-map.png) | ![Argo CD on EKS](./images/eks/18-argocd-eks-all-apps-healthy.png) |
+
+| Live RAG + LangGraph UI on EKS ELB | Grafana LLMOps Dashboard (Tokens, TTFT, Cost & Loki) |
+| :---: | :---: |
+| ![RAG UI on EKS](./images/eks/20-rag-ui-eks-elb-live-chat.png) | ![Grafana LLMOps](./images/eks/21-grafana-llmops-dashboard.png) |
+
 * [Local `kind` Setup & Verification Guide (₹0 Mode)](./docs/LOCAL_KIND_GUIDE.md)
 * [Argo CD AWS IAM Identity Center SSO Guide](./docs/ARGOCD_AWS_SSO.md)
-* Local `kind` screenshots in [`images/kind/`](./images/kind/) (`argocd.png`, `grafana.png`, `rag-ui-1.png`, `rag-ui-2.png`)
-* Live AWS EKS + Pod Identity + PrivateLink screenshots in [`images/eks/`](./images/eks/)
+* Full 21-screenshot AWS EKS verification gallery in [`images/eks/`](./images/eks/) and local `kind` captures in [`images/kind/`](./images/kind/).
